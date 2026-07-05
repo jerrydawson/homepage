@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+      - ./backend:/app
+    environment:
+      - DATABASE_URL=sqlite:///./services.db
+      - ADMIN_USERNAME=admin
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-here}
+    user: root
+    restart: unless-stopped
+    networks:
+      - homeservices
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - homeservices
+
+  caddy:
+    image: caddy:2.7
+    ports:
+      - "192.168.2.200:80:80"
+      - "192.168.196.200:80:80"
+      - "8443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
+    networks:
+      - homeservices
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  homeservices:
+    driver: bridge
