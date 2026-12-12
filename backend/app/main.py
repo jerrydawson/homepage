@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 
 from .database import create_tables
-from .routers import services
+from .routers import services, webauthn
 
 # 创建应用
 app = FastAPI(title="Home Services Dashboard", version="1.0.0")
@@ -24,6 +24,7 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 # 注册路由
 app.include_router(services.router, prefix="/api", tags=["services"])
+app.include_router(webauthn.router, prefix="/api", tags=["webauthn"])
 
 @app.get("/")
 async def root():

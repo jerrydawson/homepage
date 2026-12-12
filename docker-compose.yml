@@ -12,9 +12,11 @@ services:
       - ./backend:/app
     environment:
       - DATABASE_URL=sqlite:///./services.db
-      - ADMIN_USERNAME=admin
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
       - SECRET_KEY=${SECRET_KEY:-your-secret-key-here}
+      - WEBAUTHN_RP_ID=home.jerrysoft.com
+      - WEBAUTHN_ORIGIN=https://home.jerrysoft.com
     user: root
     restart: unless-stopped
     networks:
@@ -37,9 +39,11 @@ services:
     ports:
       - "192.168.2.200:80:80"
       - "192.168.196.200:80:80"
-      - "8443:443"
+      - "443:443"
+      - "8443:8443"   # 旧地址兼容，跳转到 443
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
+      - /etc/ssl/childcare:/certs/jerryhome:ro   # Jerry Home CA 签发的 home.jerrysoft.com 证书
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -56,3 +60,6 @@ volumes:
 networks:
   homeservices:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16

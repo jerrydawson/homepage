@@ -9,3 +9,4 @@ passlib[bcrypt]==1.7.4
 pillow==10.1.0
 httpx==0.25.2
 aiofiles==23.2.1
+webauthn==3.0.1

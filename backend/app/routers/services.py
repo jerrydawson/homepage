@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Request, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import List, Optional
@@ -106,7 +106,8 @@ async def check_service_health(service_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Service not found or no health check URL")
 
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
+        # 局域网服务多为自签证书（如 Portainer），健康检查不校验证书
+        async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
             response = await client.get(str(service.health_check_url))
             is_healthy = response.status_code < 400
             return {
@@ -160,3 +161,37 @@ async def login(credentials: dict):
         data={"sub": user["username"]}, expires_delta=access_token_expires
     )
     return {"access_token": access_token, "token_type": "bearer"}
+
+
+# ---- 门户统一登录 -------------------------------------------------------------
+# 前端拿到 token 后调用 /auth/session，把 token 写入同域 HttpOnly Cookie；
+# Caddy 对 /childcare/ 等子应用用 forward_auth 调 /auth/verify 校验该 Cookie。
+PORTAL_COOKIE = "portal_token"
+
+
+@router.post("/auth/session")
+async def create_session(request: Request, response: Response, current_user: dict = Depends(get_current_user)):
+    from ..auth.auth import ACCESS_TOKEN_EXPIRE_MINUTES
+
+    token = request.headers["authorization"].split(" ", 1)[1]
+    response.set_cookie(
+        PORTAL_COOKIE, token, max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        httponly=True, secure=True, samesite="lax", path="/",
+    )
+    return {"ok": True}
+
+
+@router.post("/auth/logout")
+async def logout(response: Response):
+    response.delete_cookie(PORTAL_COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.get("/auth/verify")
+async def verify_session(request: Request):
+    from ..auth.auth import verify_token
+
+    user = verify_token(request.cookies.get(PORTAL_COOKIE, ""))
+    if not user:
+        raise HTTPException(status_code=401, detail="Not logged in")
+    return Response(status_code=200, headers={"X-Portal-User": user["username"]})

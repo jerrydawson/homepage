@@ -9,7 +9,7 @@
         --card-foreground: 222.2 84% 4.9%;
         --popover: 0 0% 100%;
         --popover-foreground: 222.2 84% 4.9%;
-        --primary: 221.2 83.2% 53.3%;
+        --primary: 239 84% 62%;
         --primary-foreground: 210 40% 98%;
         --secondary: 210 40% 96%;
         --secondary-foreground: 222.2 84% 4.9%;
@@ -21,18 +21,18 @@
         --destructive-foreground: 210 40% 98%;
         --border: 214.3 31.8% 91.4%;
         --input: 214.3 31.8% 91.4%;
-        --ring: 221.2 83.2% 53.3%;
-        --radius: 0.5rem;
+        --ring: 239 84% 62%;
+        --radius: 0.625rem;
     }
     .dark {
-        --background: 222.2 84% 4.9%;
+        --background: 224 32% 7%;
         --foreground: 210 40% 98%;
-        --card: 222.2 84% 4.9%;
+        --card: 224 28% 10%;
         --card-foreground: 210 40% 98%;
         --popover: 222.2 84% 4.9%;
         --popover-foreground: 210 40% 98%;
-        --primary: 217.2 91.2% 59.8%;
-        --primary-foreground: 222.2 84% 4.9%;
+        --primary: 234 89% 70%;
+        --primary-foreground: 224 32% 7%;
         --secondary: 217.2 32.6% 17.5%;
         --secondary-foreground: 210 40% 98%;
         --muted: 217.2 32.6% 17.5%;
@@ -43,7 +43,7 @@
         --destructive-foreground: 210 40% 98%;
         --border: 217.2 32.6% 17.5%;
         --input: 217.2 32.6% 17.5%;
-        --ring: 224.3 76.3% 94.1%;
+        --ring: 234 89% 70%;
     }
 }
 
@@ -54,4 +54,20 @@
     body {
         @apply bg-background text-foreground;
     }
+}
+
+/* 页面背景：柔和渐变光晕 */
+.app-bg {
+    background:
+        radial-gradient(60rem 40rem at 10% -10%, hsl(239 84% 62% / 0.10), transparent 60%),
+        radial-gradient(50rem 35rem at 100% 0%, hsl(199 89% 55% / 0.10), transparent 60%),
+        hsl(var(--background));
+    background-attachment: fixed;
+}
+.dark .app-bg {
+    background:
+        radial-gradient(60rem 40rem at 10% -10%, hsl(239 84% 62% / 0.18), transparent 60%),
+        radial-gradient(50rem 35rem at 100% 0%, hsl(199 89% 55% / 0.12), transparent 60%),
+        hsl(var(--background));
+    background-attachment: fixed;
 }

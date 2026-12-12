@@ -7,7 +7,7 @@ import os
 # JWT 配置
 SECRET_KEY = os.getenv("SECRET_KEY", "your-secret-key-here")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 480  # 8 小时
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 

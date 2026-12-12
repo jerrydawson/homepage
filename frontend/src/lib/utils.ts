@@ -9,15 +9,6 @@ export function formatDate(date: string) {
   return new Date(date).toLocaleDateString('zh-CN')
 }
 
-export function getFaviconUrl(url: string) {
-  try {
-    const domain = new URL(url).hostname
-    return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`
-  } catch {
-    return '/favicon.ico'
-  }
-}
-
 // 本机在各网络（局域网 / ZeroTier）中的 IP，子系统 URL 指向这些地址时
 // 需替换为用户当前访问首页所用的主机名，保证从任一入口打开链接都可达
 const HOME_HOST_IPS = [

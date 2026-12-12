@@ -1,5 +1,180 @@
-# Local development configuration for localhost
+{
+    # :80 只在 LAN/ZeroTier 地址上发布，用下方手动跳转代替自动跳转
+    auto_https disable_redirects
+}
+
+# 子域名的 HTTP 请求跳转到同名 HTTPS
+http://*.home.jerrysoft.com {
+    redir https://{host}{uri}
+}
+
+# 其余 HTTP 请求（含 IP 直连）跳转到 HTTPS 门户
 :80 {
+    redir https://home.jerrysoft.com{uri}
+}
+
+# 旧地址 :8443 兼容：跳转到 443（Touch ID 绑定的 Origin 已是 https://home.jerrysoft.com）
+https://home.jerrysoft.com:8443 {
+    tls /certs/jerryhome/fullchain.crt /certs/jerryhome/privkey.key
+    redir https://home.jerrysoft.com{uri} 302
+}
+https://*.home.jerrysoft.com:8443 {
+    tls internal
+    redir https://{host}{uri} 302
+}
+
+# 各子服务统一走 https://<名字>.home.jerrysoft.com（Caddy 内部 CA 签发通配证书）
+# 需 DNS：*.home.jerrysoft.com -> 192.168.2.200
+*.home.jerrysoft.com {
+    tls internal
+
+    @ha host ha.home.jerrysoft.com
+    handle @ha {
+        reverse_proxy 192.168.2.200:8123
+    }
+    @teslamate host teslamate.home.jerrysoft.com
+    handle @teslamate {
+        reverse_proxy 192.168.2.200:3000
+    }
+    @portainer host portainer.home.jerrysoft.com
+    handle @portainer {
+        reverse_proxy https://192.168.2.200:9443 {
+            transport http {
+                tls_insecure_skip_verify
+            }
+        }
+    }
+    @am host am.home.jerrysoft.com
+    handle @am {
+        reverse_proxy 192.168.2.200:5007
+    }
+    @cursor host cursor.home.jerrysoft.com
+    handle @cursor {
+        reverse_proxy 192.168.2.200:5008
+    }
+    @lightsail host lightsail.home.jerrysoft.com
+    handle @lightsail {
+        reverse_proxy 192.168.196.200:7777
+    }
+    @study host study.home.jerrysoft.com
+    handle @study {
+        reverse_proxy 192.168.2.200:9527
+    }
+    @telecom host telecom.home.jerrysoft.com
+    handle @telecom {
+        reverse_proxy 192.168.192.200:8002
+    }
+    @ping host ping.home.jerrysoft.com
+    handle @ping {
+        reverse_proxy 192.168.196.200:8002
+    }
+    @vehicle host vehicle.home.jerrysoft.com
+    handle @vehicle {
+        reverse_proxy 192.168.2.200:8090
+    }
+    @infra host infra.home.jerrysoft.com
+    handle @infra {
+        reverse_proxy 192.168.2.200:8091
+    }
+    handle {
+        redir https://home.jerrysoft.com:8443/ 302
+    }
+
+    log {
+        output stdout
+        format console
+    }
+}
+
+# 门户 https://home.jerrysoft.com（Touch ID / WebAuthn 要求安全上下文 + 域名）
+# 证书沿用 Jerry Home CA 签发的 home.jerrysoft.com 证书（2027-09-23 到期）
+https://home.jerrysoft.com {
+    tls /certs/jerryhome/fullchain.crt /certs/jerryhome/privkey.key
+
+    # 儿童网络管控（宿主机 childcare-control 容器，监听网桥地址 172.22.0.1:8790）
+    # 仅限 LAN / ZeroTier；先经门户登录校验（forward_auth），通过后以 X-Portal-User 传入用户名
+    redir /childcare /childcare/ 308
+    handle /childcare/* {
+        @outside not remote_ip 127.0.0.1/8 172.22.0.0/16 192.168.2.0/24 192.168.196.0/24
+        respond @outside "Forbidden" 403
+        route {
+            # 剥掉客户端伪造的头，只认 forward_auth 写入的
+            request_header -X-Portal-User
+            forward_auth backend:8000 {
+                uri /api/auth/verify
+                copy_headers X-Portal-User
+                @unauth status 401
+                handle_response @unauth {
+                    redir * /login?next={http.request.orig_uri.path} 302
+                }
+            }
+            uri strip_prefix /childcare
+            reverse_proxy 172.22.0.1:8790
+        }
+    }
+
+    # Landing Hy2 节点管理（宿主机 flclash-landing-web.service，监听网桥地址 172.22.0.1:8898）
+    # 仅限 LAN / ZeroTier；先经门户登录校验（forward_auth），通过后以 X-Portal-User 传入用户名
+    redir /landing /landing/ 308
+    handle /landing/* {
+        @outside not remote_ip 127.0.0.1/8 172.22.0.0/16 192.168.2.0/24 192.168.196.0/24
+        respond @outside "Forbidden" 403
+        route {
+            # 剥掉客户端伪造的头，只认 forward_auth 写入的
+            request_header -X-Portal-User
+            forward_auth backend:8000 {
+                uri /api/auth/verify
+                copy_headers X-Portal-User
+                @unauth status 401
+                handle_response @unauth {
+                    redir * /login?next={http.request.orig_uri.path} 302
+                }
+            }
+            uri strip_prefix /landing
+            reverse_proxy 172.22.0.1:8898
+        }
+    }
+
+    # 运维编排台（opsweb 容器，host 网络监听 :8020，经网桥地址 172.22.0.1:8020 访问）
+    # 仅限 LAN / ZeroTier；浏览器请求经门户登录校验（forward_auth）并注入 X-Portal-User；
+    # 带 Authorization 头的脚本 API 请求由 opsweb 自行校验静态令牌或 JWT。
+    redir /ops /ops/ 308
+    handle /ops/* {
+        @outside not remote_ip 127.0.0.1/8 172.22.0.0/16 192.168.2.0/24 192.168.196.0/24
+        respond @outside "Forbidden" 403
+        route {
+            # 剥掉客户端伪造的头，只认 forward_auth 写入的
+            request_header -X-Portal-User
+            request_header -X-Forwarded-Prefix
+            @no_auth not header Authorization *
+            forward_auth @no_auth backend:8000 {
+                uri /api/auth/verify
+                copy_headers X-Portal-User
+                @unauth status 401
+                handle_response @unauth {
+                    redir * /login?next={http.request.orig_uri.path} 302
+                }
+            }
+            uri strip_prefix /ops
+            reverse_proxy 172.22.0.1:8020 {
+                flush_interval -1
+                header_up X-Forwarded-Prefix /ops
+            }
+        }
+    }
+
+    # Static: Sydney trip itinerary at /au_trip/
+    redir /au_trip /au_trip/ 308
+    handle_path /au_trip/* {
+        root * /data/au_trip
+        file_server
+        header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:"
+    }
+    # ZeroTier moon monitor (host service bound to the ZT address, zt-monitor/collector)
+    redir /zt /zt/ 308
+    handle_path /zt/* {
+        reverse_proxy 192.168.196.200:8900
+    }
     # Handle API routes first
     @api_routes {
         path /api/*
@@ -9,6 +184,18 @@
         header_up X-Real-IP {remote}
         header_up X-Forwarded-For {remote}
         header_up X-Forwarded-Proto {scheme}
+    }
+
+    # Cycle runner (host service, not a container) — reality_cycle.sh needs
+    # host aws/ansible/ssh/vault, so it runs on the host at 192.168.2.200:8010.
+    # flush_interval -1 keeps the live execution log (SSE) unbuffered.
+    @cycle_api {
+        path /cycle/api/*
+    }
+    reverse_proxy @cycle_api 192.168.2.200:8010 {
+        flush_interval -1
+        header_up Host {host}
+        header_up X-Real-IP {remote}
     }
 
     # Handle uploads
